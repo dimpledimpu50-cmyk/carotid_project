@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — CarotidAI{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1 class="page-title">Analytics <span class="gradient-text">Dashboard</span></h1>
+  <a href="{{ url_for('index') }}" class="btn-solid">+ New Analysis</a>
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+  <div class="kpi blue">
+    <div class="kpi-num">{{ stats.total }}</div>
+    <div class="kpi-lbl">Total Patients</div>
+    <div class="kpi-icon">👥</div>
+  </div>
+  <div class="kpi red">
+    <div class="kpi-num">{{ stats.severe }}</div>
+    <div class="kpi-lbl">Severe Cases</div>
+    <div class="kpi-icon">🔴</div>
+  </div>
+  <div class="kpi orange">
+    <div class="kpi-num">{{ stats.moderate }}</div>
+    <div class="kpi-lbl">Moderate Cases</div>
+    <div class="kpi-icon">🟠</div>
+  </div>
+  <div class="kpi green">
+    <div class="kpi-num">{{ stats.mild }}</div>
+    <div class="kpi-lbl">Mild Cases</div>
+    <div class="kpi-icon">🟢</div>
+  </div>
+  <div class="kpi crimson">
+    <div class="kpi-num">{{ stats.high_risk }}</div>
+    <div class="kpi-lbl">High Risk</div>
+    <div class="kpi-icon">⚠️</div>
+  </div>
+  <div class="kpi teal">
+    <div class="kpi-num">{{ stats.avg_stenosis }}%</div>
+    <div class="kpi-lbl">Avg Stenosis</div>
+    <div class="kpi-icon">📉</div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="charts-layout">
+  <div class="chart-box wide">
+    <div class="chart-head">Stenosis % — Recent Patients</div>
+    <canvas id="stenosisChart" height="100"></canvas>
+  </div>
+  <div class="chart-box">
+    <div class="chart-head">Severity Distribution</div>
+    <canvas id="severityChart"></canvas>
+  </div>
+  <div class="chart-box wide">
+    <div class="chart-head">Risk Score Trend</div>
+    <canvas id="riskChart" height="100"></canvas>
+  </div>
+</div>
+
+<!-- Recent Table -->
+<div class="table-box">
+  <div class="table-head">
+    <span>Recent Patients</span>
+    <a href="{{ url_for('history_page') }}" class="view-all">View all →</a>
+  </div>
+  {% if history %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Patient</th><th>Stenosis</th><th>IMT</th>
+        <th>Plaque</th><th>Severity</th><th>Risk</th><th>Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in history %}
+      <tr>
+        <td>
+          <div class="tbl-patient">
+            <div class="tbl-avatar">{{ r.patient_name[0].upper() }}</div>
+            <div>
+              <div class="tbl-name">{{ r.patient_name }}</div>
+              <div class="tbl-id">{{ r.patient_id }}</div>
+            </div>
+          </div>
+        </td>
+        <td><strong>{{ r.stenosis_pct }}%</strong></td>
+        <td>{{ r.imt_mm }} mm</td>
+        <td>{{ "✅" if r.plaque_detected else "❌" }}</td>
+        <td>
+          <span class="pill {% if r.severity=='Severe' %}pill-red{% elif r.severity=='Moderate' %}pill-orange{% else %}pill-green{% endif %}">
+            {{ r.severity }}
+          </span>
+        </td>
+        <td>
+          <span class="pill {% if r.risk_tier=='High Risk' %}pill-red{% elif r.risk_tier=='Moderate Risk' %}pill-orange{% else %}pill-green{% endif %}">
+            {{ r.risk_score }}
+          </span>
+        </td>
+        <td class="tbl-date">{{ r.timestamp }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-msg">No patients analyzed yet. <a href="{{ url_for('index') }}">Start here →</a></div>
+  {% endif %}
+</div>
+
+<script>
+const cd = {{ chart_data | safe }};
+const gridColor = "rgba(255,255,255,0.06)";
+const tickColor = "#667";
+
+new Chart(document.getElementById("stenosisChart"), {
+  type: "bar",
+  data: {
+    labels: cd.labels,
+    datasets: [{ label: "Stenosis %", data: cd.stenosis,
+      backgroundColor: ctx => {
+        const v = cd.stenosis[ctx.dataIndex];
+        return v>=70?"#E5393590":v>=50?"#FB8C0090":"#43A04790";
+      },
+      borderColor: ctx => {
+        const v = cd.stenosis[ctx.dataIndex];
+        return v>=70?"#E53935":v>=50?"#FB8C00":"#43A047";
+      },
+      borderWidth: 2, borderRadius: 6
+    }]
+  },
+  options: { plugins:{legend:{display:false}},
+    scales:{ y:{max:100,grid:{color:gridColor},ticks:{color:tickColor}},
+             x:{grid:{display:false},ticks:{color:tickColor}} } }
+});
+
+new Chart(document.getElementById("severityChart"), {
+  type: "doughnut",
+  data: {
+    labels: ["Mild","Moderate","Severe"],
+    datasets: [{ data: [{{ stats.mild }},{{ stats.moderate }},{{ stats.severe }}],
+      backgroundColor: ["#43A047","#FB8C00","#E53935"],
+      borderWidth: 4, borderColor: "#0d0d1a", hoverOffset: 6 }]
+  },
+  options: { cutout:"68%",
+    plugins:{ legend:{ position:"bottom", labels:{ color:"#aaa", padding:16 } } } }
+});
+
+new Chart(document.getElementById("riskChart"), {
+  type: "line",
+  data: {
+    labels: cd.labels,
+    datasets: [{ label:"Risk Score", data: cd.risk,
+      borderColor:"#00d4ff", backgroundColor:"#00d4ff12",
+      fill:true, tension:0.4, pointRadius:5,
+      pointBackgroundColor:"#00d4ff", pointBorderColor:"#0d0d1a", pointBorderWidth:2
+    }]
+  },
+  options: { plugins:{legend:{display:false}},
+    scales:{ y:{max:100,grid:{color:gridColor},ticks:{color:tickColor}},
+             x:{grid:{display:false},ticks:{color:tickColor}} } }
+});
+</script>
+{% endblock %}

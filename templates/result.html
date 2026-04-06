@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Results — {{ patient_name }}{% endblock %}
+{% block content %}
+
+<div class="result-topbar">
+  <div class="result-patient">
+    <div class="patient-avatar">{{ patient_name[0].upper() }}</div>
+    <div>
+      <div class="patient-name">{{ patient_name }}</div>
+      <div class="patient-meta">{{ patient_id }} &nbsp;·&nbsp; {{ timestamp }}</div>
+    </div>
+  </div>
+  <div class="result-actions">
+    <a href="{{ url_for('index') }}" class="btn-ghost">← New Analysis</a>
+    <button onclick="window.print()" class="btn-solid">Print Report</button>
+  </div>
+</div>
+
+<!-- Severity Banner -->
+<div class="severity-banner" style="--sev-color: {{ results.sev_color }}">
+  <div class="sev-left">
+    <div class="sev-label">Severity Classification</div>
+    <div class="sev-value">{{ results.severity }}</div>
+  </div>
+  <div class="sev-right">
+    <div class="sev-label">Stroke Risk Tier</div>
+    <div class="sev-value" style="color:{{ results.tier_color }}">{{ results.risk_tier }}</div>
+  </div>
+  <div class="sev-score">
+    <div class="score-ring">
+      <svg viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#ffffff15" stroke-width="6"/>
+        <circle cx="40" cy="40" r="32" fill="none"
+                stroke="{{ results.tier_color }}" stroke-width="6"
+                stroke-dasharray="{{ (results.risk_score / 100) * 201 }} 201"
+                stroke-dashoffset="50" stroke-linecap="round"/>
+        <text x="40" y="44" text-anchor="middle" fill="white"
+              font-size="14" font-weight="800">{{ results.risk_score }}</text>
+        <text x="40" y="56" text-anchor="middle" fill="#aaa" font-size="7">/100</text>
+      </svg>
+    </div>
+    <div class="score-label">Risk Score</div>
+  </div>
+</div>
+
+<!-- Metrics Grid -->
+<div class="metrics-row">
+  <div class="metric">
+    <div class="metric-top">
+      <span class="metric-icon">🩸</span>
+      <span class="metric-trend {% if results.stenosis_pct >= 70 %}trend-bad{% elif results.stenosis_pct >= 50 %}trend-mid{% else %}trend-ok{% endif %}">
+        {% if results.stenosis_pct >= 70 %}SEVERE{% elif results.stenosis_pct >= 50 %}MODERATE{% else %}MILD{% endif %}
+      </span>
+    </div>
+    <div class="metric-val">{{ results.stenosis_pct }}<span class="metric-unit">%</span></div>
+    <div class="metric-lbl">Stenosis</div>
+    <div class="metric-bar-bg"><div class="metric-bar-fill" style="width:{{ results.stenosis_pct }}%;background:{% if results.stenosis_pct>=70 %}#E53935{% elif results.stenosis_pct>=50 %}#FB8C00{% else %}#43A047{% endif %}"></div></div>
+  </div>
+
+  <div class="metric">
+    <div class="metric-top">
+      <span class="metric-icon">📏</span>
+      <span class="metric-trend {% if results.imt_mm > 0.9 %}trend-bad{% else %}trend-ok{% endif %}">
+        {{ "HIGH" if results.imt_mm > 0.9 else "NORMAL" }}
+      </span>
+    </div>
+    <div class="metric-val">{{ results.imt_mm }}<span class="metric-unit">mm</span></div>
+    <div class="metric-lbl">IMT (Intima-Media Thickness)</div>
+    <div class="metric-bar-bg"><div class="metric-bar-fill" style="width:{{ [results.imt_mm/1.5*100,100]|min }}%;background:{% if results.imt_mm>0.9 %}#E53935{% else %}#43A047{% endif %}"></div></div>
+  </div>
+
+  <div class="metric">
+    <div class="metric-top">
+      <span class="metric-icon">🦠</span>
+      <span class="metric-trend {% if results.plaque_detected %}trend-bad{% else %}trend-ok{% endif %}">
+        {{ "DETECTED" if results.plaque_detected else "CLEAR" }}
+      </span>
+    </div>
+    <div class="metric-val">{{ results.plaque_conf }}<span class="metric-unit">%</span></div>
+    <div class="metric-lbl">Plaque Confidence</div>
+    <div class="metric-bar-bg"><div class="metric-bar-fill" style="width:{{ results.plaque_conf }}%;background:{% if results.plaque_detected %}#E53935{% else %}#43A047{% endif %}"></div></div>
+  </div>
+
+  <div class="metric">
+    <div class="metric-top"><span class="metric-icon">🌊</span></div>
+    <div class="metric-val">{{ results.psv }}<span class="metric-unit">cm/s</span></div>
+    <div class="metric-lbl">PSV · RI: {{ results.ri }}</div>
+    <div class="metric-bar-bg"><div class="metric-bar-fill" style="width:{{ [results.psv/300*100,100]|min }}%;background:#00b4d8"></div></div>
+  </div>
+</div>
+
+<!-- Images -->
+<div class="images-row">
+  <div class="img-panel">
+    <div class="img-panel-header">
+      <span class="img-panel-title">Segmentation Overlay</span>
+      <span class="img-panel-sub">Green = artery · Box = blockage region</span>
+    </div>
+    <img src="data:image/png;base64,{{ results.overlay_b64 }}" alt="Segmentation overlay"/>
+  </div>
+  <div class="img-panel">
+    <div class="img-panel-header">
+      <span class="img-panel-title">Grad-CAM Explainability</span>
+      <span class="img-panel-sub">Red = high attention regions driving prediction</span>
+    </div>
+    <img src="data:image/png;base64,{{ results.gradcam_b64 }}" alt="Grad-CAM"/>
+  </div>
+</div>
+
+<!-- Clinical Report Table -->
+<div class="report-card">
+  <div class="report-title">📋 Clinical Report Summary</div>
+  <div class="report-grid">
+    <div class="report-row">
+      <span class="report-key">Stenosis</span>
+      <span class="report-val">
+        {{ results.stenosis_pct }}%
+        <span class="badge-pill {% if results.stenosis_pct>=70 %}pill-red{% elif results.stenosis_pct>=50 %}pill-orange{% else %}pill-green{% endif %}">
+          {% if results.stenosis_pct>=70 %}Severe{% elif results.stenosis_pct>=50 %}Moderate{% else %}Mild{% endif %}
+        </span>
+      </span>
+    </div>
+    <div class="report-row">
+      <span class="report-key">Intima-Media Thickness</span>
+      <span class="report-val">{{ results.imt_mm }} mm
+        <span class="badge-pill {% if results.imt_mm > 0.9 %}pill-red{% else %}pill-green{% endif %}">
+          {{ "Elevated" if results.imt_mm > 0.9 else "Normal" }}
+        </span>
+      </span>
+    </div>
+    <div class="report-row">
+      <span class="report-key">Plaque Presence</span>
+      <span class="report-val">{{ "Detected" if results.plaque_detected else "Not Detected" }}
+        ({{ results.plaque_conf }}% confidence)
+      </span>
+    </div>
+    <div class="report-row">
+      <span class="report-key">Peak Systolic Velocity</span>
+      <span class="report-val">{{ results.psv }} cm/s</span>
+    </div>
+    <div class="report-row">
+      <span class="report-key">Resistance Index</span>
+      <span class="report-val">{{ results.ri }}</span>
+    </div>
+    <div class="report-row">
+      <span class="report-key">Severity Classification</span>
+      <span class="report-val" style="color:{{ results.sev_color }};font-weight:700">
+        {{ results.severity }}
+      </span>
+    </div>
+    <div class="report-row">
+      <span class="report-key">Stroke Risk Score</span>
+      <span class="report-val" style="color:{{ results.tier_color }};font-weight:700">
+        {{ results.risk_score }} / 100 — {{ results.risk_tier }}
+      </span>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

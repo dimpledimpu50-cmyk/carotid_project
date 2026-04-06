@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Patient History — CarotidAI{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1 class="page-title">Patient <span class="gradient-text">History</span></h1>
+  <a href="{{ url_for('index') }}" class="btn-solid">+ New Analysis</a>
+</div>
+
+{% if records %}
+<div class="table-box">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Patient</th><th>Date</th><th>Stenosis</th>
+        <th>IMT</th><th>Plaque</th><th>Severity</th>
+        <th>Risk Score</th><th>Risk Tier</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+      <tr>
+        <td>
+          <div class="tbl-patient">
+            <div class="tbl-avatar">{{ r.patient_name[0].upper() }}</div>
+            <div>
+              <div class="tbl-name">{{ r.patient_name }}</div>
+              <div class="tbl-id">{{ r.patient_id }}</div>
+            </div>
+          </div>
+        </td>
+        <td class="tbl-date">{{ r.timestamp }}</td>
+        <td>
+          <span class="metric-inline">{{ r.stenosis_pct }}%</span>
+        </td>
+        <td>{{ r.imt_mm }} mm</td>
+        <td>
+          <span class="plaque-badge {% if r.plaque_detected %}pb-yes{% else %}pb-no{% endif %}">
+            {{ "Detected" if r.plaque_detected else "Clear" }}
+          </span>
+        </td>
+        <td>
+          <span class="pill {% if r.severity=='Severe' %}pill-red{% elif r.severity=='Moderate' %}pill-orange{% else %}pill-green{% endif %}">
+            {{ r.severity }}
+          </span>
+        </td>
+        <td><strong>{{ r.risk_score }}</strong></td>
+        <td>
+          <span class="pill {% if r.risk_tier=='High Risk' %}pill-red{% elif r.risk_tier=='Moderate Risk' %}pill-orange{% else %}pill-green{% endif %}">
+            {{ r.risk_tier }}
+          </span>
+        </td>
+        <td>
+          <form action="/history/delete/{{ r.id }}" method="POST"
+                onsubmit="return confirm('Delete this record?')">
+            <button class="btn-del" title="Delete record">✕</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-glyph">📂</div>
+  <div class="empty-title">No records yet</div>
+  <div class="empty-sub">Start analyzing patients to build your history.</div>
+  <a href="{{ url_for('index') }}" class="btn-solid" style="margin-top:1.5rem">
+    Analyze First Patient
+  </a>
+</div>
+{% endif %}
+
+{% endblock %}
